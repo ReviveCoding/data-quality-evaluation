@@ -1,0 +1,108 @@
+{
+  "protocol": "62e0711b1f0221373388a2358f0eb6de8f6fc39be8e0370ed3c18d05d1f1a760",
+  "fit_split_rows": 218,
+  "shared_conditions_verified": 3,
+  "scalar_losses_verified": 18,
+  "max_nll_error": 8.881784197001252e-16,
+  "independent_group_bootstrap_reps": 4000,
+  "confidence_checks": [
+    {
+      "kind": "frozen",
+      "split": "CIFAR-100",
+      "pairs": 8,
+      "second_lo": -0.07008410092110533,
+      "second_hi": 0.0250300360432519,
+      "endpoint_difference_pp": 0.0025030036043252324
+    },
+    {
+      "kind": "frozen",
+      "split": "CIFAR-10",
+      "pairs": 8,
+      "second_lo": -0.0575,
+      "second_hi": 0.030031250000000113,
+      "endpoint_difference_pp": 0.0025312500000001133
+    },
+    {
+      "kind": "frozen",
+      "split": "CIFAR-10.1",
+      "pairs": 8,
+      "second_lo": -0.19375,
+      "second_hi": 0.0375,
+      "endpoint_difference_pp": 0.0062500000000000056
+    },
+    {
+      "kind": "resnet30",
+      "split": "CIFAR-100",
+      "pairs": 1,
+      "second_lo": 0.4305166199439327,
+      "second_hi": 2.3127753303964758,
+      "endpoint_difference_pp": 0.050060072086503815
+    }
+  ],
+  "likelihood_interval_checks": [
+    {
+      "kind": "frozen",
+      "split": "CIFAR-100",
+      "scale": "raw",
+      "second_lo": 0.00012705706845481874,
+      "second_hi": 0.0005820185618018515,
+      "endpoint_difference": 1.2201641722548568e-05
+    },
+    {
+      "kind": "frozen",
+      "split": "CIFAR-100",
+      "scale": "scaled",
+      "second_lo": -0.00014604927698951724,
+      "second_hi": 0.00012227943971570833,
+      "endpoint_difference": 1.1119049603817256e-05
+    },
+    {
+      "kind": "frozen",
+      "split": "CIFAR-10",
+      "scale": "raw",
+      "second_lo": -0.00016997143171702965,
+      "second_hi": 2.3845645057185106e-05,
+      "endpoint_difference": 3.588862320129643e-06
+    },
+    {
+      "kind": "frozen",
+      "split": "CIFAR-10",
+      "scale": "scaled",
+      "second_lo": -0.00012297716548008002,
+      "second_hi": 6.261676180461596e-05,
+      "endpoint_difference": 4.9056644793122256e-06
+    },
+    {
+      "kind": "frozen",
+      "split": "CIFAR-10.1",
+      "scale": "raw",
+      "second_lo": -0.00018475759770907526,
+      "second_hi": 0.0003116260468372735,
+      "endpoint_difference": 1.0772105568265214e-06
+    },
+    {
+      "kind": "frozen",
+      "split": "CIFAR-10.1",
+      "scale": "scaled",
+      "second_lo": -0.00035522329674553754,
+      "second_hi": 8.971888125417734e-05,
+      "endpoint_difference": 8.647662648362479e-06
+    },
+    {
+      "kind": "resnet30",
+      "split": "CIFAR-100",
+      "scale": "raw",
+      "second_lo": -0.06557967070329779,
+      "second_hi": 0.11033362661467397,
+      "endpoint_difference": 0.0025641872684361716
+    },
+    {
+      "kind": "resnet30",
+      "split": "CIFAR-100",
+      "scale": "scaled",
+      "second_lo": -0.07030864203625603,
+      "second_hi": -0.006760417422162894,
+      "endpoint_difference": 0.0016479346276190056
+    }
+  ]
+}

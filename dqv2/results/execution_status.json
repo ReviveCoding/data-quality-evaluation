@@ -1,0 +1,17 @@
+{
+  "as_of_et": "2026-11-22T22:23:48-05:00",
+  "training_planned": 100,
+  "training_complete": 8,
+  "epoch_at_capture": {
+    "10_uncertain_29_11": 11
+  },
+  "batch_at_capture": {},
+  "live_timing_done": 20,
+  "training_scored": 8,
+  "cifar101_models_scored": 4,
+  "cifar101_models_planned": 50,
+  "live_timing_planned": 20,
+  "cifar101_input": 2000,
+  "cifar101_eligible": 2000,
+  "external_primary_evaluated": false
+}

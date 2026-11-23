@@ -1,0 +1,13 @@
+family,context_and_execution_rule,execution_validity,learned_same_signals,schema_edit_distance
+air_reservation,0.66,0.4,0.96,0.4
+artist_catalog,1.0,0.4,1.0,0.4
+catalog_item,1.0,0.4,1.0,0.4
+flight_schedule,0.74,0.4,0.94,0.4
+game_moves,0.98,0.4,1.0,0.4
+geocoding,1.0,0.4,1.0,0.4
+grocery_checkout,0.86,0.4,0.0,0.4
+hotel_inventory,0.98,0.4,1.0,0.4
+order_lookup,0.96,0.4,1.0,0.4
+postal_city,1.0,0.4,1.0,0.4
+retail_service,0.08,0.4,0.8,0.4
+weather,1.0,0.4,1.0,0.4

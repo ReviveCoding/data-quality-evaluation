@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "prior_report_section": "9.8",
+  "datasets": [
+    100,
+    10
+  ],
+  "audits": [
+    101,
+    113,
+    127,
+    139,
+    151,
+    163,
+    179,
+    191
+  ],
+  "arms": [
+    "drop",
+    "adaptive",
+    "hard",
+    "teacher",
+    "fixed",
+    "set_one",
+    "apl_mae",
+    "size_route",
+    "value_route"
+  ],
+  "primary": "CIFAR-100 30-epoch adaptive minus matched drop; secondary hard, teacher, fixed, set_one and APL-MAE; independent CIFAR-10.1 transfer only for CIFAR-10 models",
+  "margin_fraction": 0.25,
+  "probability_threshold": 0.8,
+  "min_bin_n": 8,
+  "min_bin_wilson_lower": 0.5,
+  "pseudo_count": 10,
+  "posterior_C": 0.25,
+  "seed_groups": 5,
+  "routing_swap_fraction": 0.1,
+  "routing_boundary_fraction": 0.25,
+  "route_bins": 4,
+  "full_epochs": 30,
+  "full_first_audit": 101,
+  "full_first_opt": 11,
+  "deep_primary_audits": {
+    "100": [
+      101,
+      113,
+      127
+    ],
+    "10": [
+      101,
+      113
+    ]
+  },
+  "deep_primary_opts": [
+    11,
+    23
+  ],
+  "deep_primary_arms": [
+    "drop",
+    "adaptive",
+    "hard"
+  ],
+  "frozen_pcs": 64,
+  "frozen_epochs": 8,
+  "frozen_batch": 512,
+  "frozen_seed": 11,
+  "paired_reps": 5000,
+  "paired_seed": 211122,
+  "practical_pp": 0.5,
+  "superiority": "The point accuracy gain must be at least +0.5pp and paired 95% lower bound positive. Report raw and matched temperature-scaled NLL. All secondary comparisons exploratory, report paired CIs and n. Original ReaL gate stays fixed.",
+  "crossfit": "five grouped folds restricted to each 250 uniform paid labels; multinomial states old,first,second,third,other; OOF calibration by raw probability bins [0,.5,.7,.85,1]; Jeffreys-smoothed bin reliability mixed with ten pseudocases at raw probability. Select minimum-cardinality supported set, tie by calibrated r. If none qualifies, skip loss on focal image.",
+  "sets": [
+    "alternatives2",
+    "alternatives3",
+    "old_and_first2",
+    "except_original"
+  ],
+  "fallback": "abstain in training; fixed hard correction ledger remains auditable on unchanged route",
+  "routing": "uncertainty base; random exploration and audit fixed. Compare same cap of swaps at acquisition boundary using original candidate set size versus signed utility gain estimated by four pre-call margin strata from held-out paid audits. Existing uniform exploration estimates model-backed change with no extra reference. Pool sparse strata to original route.",
+  "primary_status": "same CIFAR cohorts have been examined; exploratory method development, no new external population",
+  "full_recipe": "same base ResNet-18 pretrained weights, flip RNG, batch ordering, 30 epochs, two SGD groups as frozen v2 software; use full minibatch mean even when loss masked; CPU only",
+  "shadow": "candidate set membership targets only, no partial-label credit on hard-label ledger; fixed labels and exact same paid IDs for first-stage arms",
+  "controls": "Teacher uses full OOF source distribution. Fixed uses top 3 alternatives and exact set loss; set_one uses adaptive selected sets with r=1; APLL/MAE mean bounded L1 loss on same candidate set; unsupported adaptive examples masked also for set_one/APLL. Robust comparator is average partial MAE, not a reproduction of recursive separation.",
+  "freeze_before_scores": "2026-11-22T07:20:37+00:00"
+}

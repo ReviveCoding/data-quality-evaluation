@@ -1,0 +1,5 @@
+method,N,original,correct,fixed,harmed,unexpected_state,net_per1000
+context_and_execution_rule,600,240,513,301,28,87,455.0
+execution_validity,600,240,240,0,0,141,0.0
+learned_same_signals,600,240,535,315,20,65,491.6666666666667
+schema_edit_distance,600,240,240,0,0,141,0.0

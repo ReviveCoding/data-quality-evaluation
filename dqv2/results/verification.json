@@ -1,0 +1,30 @@
+{
+  "baseline_digests": 111,
+  "ledger_10": {
+    "rows": 900000,
+    "policies": 18,
+    "exact_costs": true
+  },
+  "no_lookahead_10": {
+    "seeds": 3,
+    "hidden_scores_randomized": true,
+    "unpaid_truth_permuted": true
+  },
+  "ledger_100": {
+    "rows": 899748,
+    "policies": 18,
+    "exact_costs": true
+  },
+  "no_lookahead_100": {
+    "seeds": 3,
+    "hidden_scores_randomized": true,
+    "unpaid_truth_permuted": true
+  },
+  "tool_fixtures": {
+    "unique_cases": 600,
+    "families": 12,
+    "balanced_types_per_family": 5,
+    "new_independent_human_reviews_performed": false
+  },
+  "reference_set_tests": true
+}
