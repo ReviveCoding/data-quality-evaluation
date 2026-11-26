@@ -58,7 +58,7 @@ def main():
         for seed in SEEDS:
             for hr,mr in itertools.product((.01,.02,.05,.10),(0.,.05,.10,.25,1.)):
                 for harm in ((1.,2.,4.) if (hr,mr)==(.05,.10) else (1.,)):
-                    w=prepare(d,g,seed,hr,mr,harm)
+                    w=prepare(d,g,seed,hr,mr,harm,compute_gain=0 < mr < 1)
                     for how in (('none',) if mr==0 else ('all',) if mr==1 else ('uncertain','random','gain')):
                         sel,pred=acquire(d,w,how,alpha) if mr else (np.array([],int),None)
                         for head in (('joint','two_stage') if (hr,mr,harm)==(.05,.10,1.) else ('joint',)):

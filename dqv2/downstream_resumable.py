@@ -10,6 +10,21 @@ from torchvision.models import resnet18
 import downstream as frozen
 
 
+def _latest_checkpoint(epoch_file, batch_file, device, experiment):
+    latest = None
+    from_batch = False
+    for path in (epoch_file, batch_file):
+        if not path.is_file():
+            continue
+        record = torch.load(path, weights_only=False, map_location=device, mmap=True)
+        if experiment is not None and record.get('experiment') != experiment.checkpoint_spec:
+            raise ValueError(f'Checkpoint supervision mismatch: {path}')
+        # An epoch may have been committed before its last batch snapshot was removed.
+        if latest is None or len(record['loss']) >= len(latest['loss']):
+            latest, from_batch = record, path == batch_file
+    return latest, from_batch
+
+
 def _fit_epochs(classes, arm, audit, seed, device, threads, save_every, on_save, *, experiment=None):
     tag = f'{classes}_{arm}_{audit}_{seed}'
     marker = frozen.OUT/(tag+'.json') if experiment is None else experiment.marker
@@ -24,16 +39,8 @@ def _fit_epochs(classes, arm, audit, seed, device, threads, save_every, on_save,
     torch.set_num_threads(threads)
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
-    source = 'random_label1' if classes == 10 else 'noisy_label'
     if experiment is None:
-        with np.load(raw/f'labels_{classes}_{source}.npz') as labels:
-            if arm == 'raw':
-                target = labels['raw']
-            elif arm == 'v1':
-                target = labels[f'joint__{audit}_5']
-            else:
-                target = np.load(cache/f'trainlabels_{classes}_{arm}_{audit}.npy')
-        target = torch.from_numpy(target.astype('int64')).to(device)
+        target = frozen.training_labels(classes, arm, audit, device)
     groups = np.load(raw/f'groups{classes}.npy', mmap_mode='r')
     train_ids = np.sort(np.unique(groups[:50000], return_index=True)[1])
     if experiment is not None:
@@ -41,8 +48,10 @@ def _fit_epochs(classes, arm, audit, seed, device, threads, save_every, on_save,
     images = torch.from_numpy(np.load(raw/f'images{classes}.npy', mmap_mode='c')).to(device)
     mean = torch.tensor([.485,.456,.406], device=device).view(1,3,1,1)
     std = torch.tensor([.229,.224,.225], device=device).view(1,3,1,1)
+    checkpoint, from_batch = _latest_checkpoint(epoch_file, batch_file, device, experiment)
     model = resnet18()
-    model.load_state_dict(torch.load(raw/'weights/resnet18-f37072fd.pth', weights_only=True))
+    if checkpoint is None:
+        model.load_state_dict(torch.load(raw/'weights/resnet18-f37072fd.pth', weights_only=True))
     model.fc = torch.nn.Linear(model.fc.in_features, classes)
     model = model.to(device=device, memory_format=torch.channels_last)
     opt = torch.optim.SGD([
@@ -51,23 +60,14 @@ def _fit_epochs(classes, arm, audit, seed, device, threads, save_every, on_save,
     ], momentum=.9, weight_decay=.0002)
     losses, elapsed = [], 0.
     partial = None
-    for path in (epoch_file, batch_file):
-        if not path.is_file():
-            continue
-        record = torch.load(path, weights_only=False, map_location=device, mmap=True)
-        if experiment is not None and record.get('experiment') != experiment.checkpoint_spec:
-            raise ValueError(f'Checkpoint supervision mismatch: {path}')
-        # A full epoch is committed before its previous minibatch snapshot is removed.
-        if path == batch_file and len(record['loss']) < len(losses):
-            del record
-            continue
-        model.load_state_dict(record['state'])
-        opt.load_state_dict(record['opt'])
-        rng.bit_generator.state = record['rng']
-        losses, elapsed = record['loss'], record['elapsed']
-        if path == batch_file:
-            partial = record['progress']
-        del record
+    if checkpoint is not None:
+        model.load_state_dict(checkpoint['state'])
+        opt.load_state_dict(checkpoint['opt'])
+        rng.bit_generator.state = checkpoint['rng']
+        losses, elapsed = checkpoint['loss'], checkpoint['elapsed']
+        if from_batch:
+            partial = checkpoint['progress']
+        del checkpoint
     for ep in range(len(losses), 30):
         model.train()
         for group, lr in zip(opt.param_groups, (.006,.04)):

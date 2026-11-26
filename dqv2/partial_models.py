@@ -105,15 +105,15 @@ class Supervision:
             weights[has_set]=1 if arm in ("fixed","set_one") else r[has_set]
             if arm=="apl_mae": weights[:]=0
             mask=np.zeros((len(out),n),bool)
-            for idx in np.flatnonzero(has_set):
-                sel=pick[idx]
-                if sel==3:
-                    mask[idx]=True
-                    mask[idx,d["y"][idx]]=False
-                else:
-                    keys=(("c","next1"),("c","next1","next2"),("y","c","next1"))[sel]
-                    mask[idx,[d[k][idx] for k in keys]]=True
-            assert ((mask[has_set].sum(1)>0)&(mask[has_set].sum(1)<n)).all()
+            for code, fields in enumerate((("c","next1"), ("c","next1","next2"), ("y","c","next1"))):
+                rows = np.flatnonzero(has_set & (pick == code))
+                for field in fields:
+                    mask[rows, d[field][rows]] = True
+            complement = np.flatnonzero(has_set & (pick == 3))
+            mask[complement] = True
+            mask[complement, d["y"][complement]] = False
+            sizes = mask[has_set].sum(1)
+            assert ((sizes > 0) & (sizes < n)).all()
             self.mask=torch.from_numpy(mask)
         self.mode=torch.from_numpy(mode)
         self.weights=torch.from_numpy(weights)
@@ -125,6 +125,8 @@ class Supervision:
         self.signature=content.hexdigest()
 
     def loss(self,logits,indices):
+        if self.arm == "hard":
+            return (logits.sum()*0 + F.cross_entropy(logits, self.out[indices], reduction="sum")) / len(indices)
         mode=self.mode[indices]
         hard=mode==0
         total=logits.sum()*0
