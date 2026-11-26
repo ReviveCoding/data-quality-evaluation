@@ -1,6 +1,5 @@
 """Recover within a training epoch using the frozen downstream model and SGD recipe."""
 import argparse
-import gc
 import math
 import time
 
@@ -87,7 +86,7 @@ def _fit_epochs(classes, arm, audit, seed, device, threads, save_every, on_save,
             pack = images[train_ids[batch]]
             flips = rng.random(len(batch)) < .5
             pack[flips] = pack[flips].flip((-1,))
-            x = ((pack.float()*(1/255)-mean)/std).contiguous(memory_format=torch.channels_last)
+            x = frozen.normalize_batch(pack, mean, std)
             opt.zero_grad(set_to_none=True)
             logits = model(x)
             loss = (torch.nn.functional.cross_entropy(logits, target[batch]) if experiment is None
@@ -113,11 +112,13 @@ def _fit_epochs(classes, arm, audit, seed, device, threads, save_every, on_save,
         print(tag, ep+1, round(losses[-1],4), round(elapsed,1), flush=True)
         if on_save is not None:
             on_save('epoch', ep+1)
+    if experiment is not None:
+        return model, losses, elapsed
+    frozen.finish_training(model, images, mean, std, classes, arm, audit, seed, device, losses, elapsed)
+
+
 def train(classes, arm, audit, seed, device, threads, *, save_every=32, on_save=None):
     _fit_epochs(classes, arm, audit, seed, device, threads, save_every, on_save)
-    gc.collect()
-    # The frozen evaluator sees the complete epoch checkpoint and performs no more SGD updates.
-    frozen.train(classes, arm, audit, seed, device, threads)
 
 
 if __name__ == '__main__':

@@ -18,6 +18,36 @@ def atomic_save(obj,path):
     torch.save(obj,tmp)
     tmp.replace(path)
 
+def normalize_batch(images, mean, std):
+    batch = images.to(dtype=torch.float32, memory_format=torch.channels_last, copy=True)
+    return batch.mul_(1/255).sub_(mean).div_(std)
+
+
+def finish_training(model, images, mean, std, n, arm, audit, seed, device, loss_trace, elapsed):
+    tag = f'{n}_{arm}_{audit}_{seed}'
+    done = OUT/(tag+'.json')
+    ck = CACHE/'checkpoints'/(tag+'.pt')
+    eligible = CACHE/f'eligible_test_{n}.npy'
+    if eligible.exists():
+        te = np.load(eligible)
+    else:
+        groups = np.load(V1/f'groups{n}.npy', mmap_mode='r')
+        te = np.sort(np.unique(groups[50000:], return_index=True)[1])
+        te = te[~np.isin(groups[50000:][te], groups[:50000])]
+    model.eval()
+    with torch.inference_mode():
+        batches = []
+        for start in range(0, max(1, len(te)), 192):
+            batch = images[50000 + te[start:start+192]]
+            batches.append(model(normalize_batch(batch, mean, std)).cpu())
+        predictions = torch.cat(batches).numpy().astype(np.float32, copy=False)
+    # External scoring is performed by a separate command only after every policy is fixed.
+    # Keeping the trained tensors permits independent evaluation without retraining a run.
+    atomic_save(model.state_dict(),CACHE/'checkpoints'/(tag+'.final.pt'))
+    np.savez_compressed(OUT/(tag+'.npz'),test=predictions,idx=te)
+    obj=dict(classes=n,policy=arm,audit=audit,optimization_seed=seed,epochs=len(loss_trace),loss=loss_trace,training_seconds=elapsed,device=device)
+    temp=done.with_suffix('.pending');temp.write_text(json.dumps(obj));temp.replace(done);ck.unlink()
+
 def train(n,arm,audit,seed,device,threads):
     tag=f'{n}_{arm}_{audit}_{seed}'
     done=OUT/(tag+'.json')
@@ -28,13 +58,10 @@ def train(n,arm,audit,seed,device,threads):
     target_z=np.load(V1/f"labels_{n}_{'random_label1' if n==10 else 'noisy_label'}.npz")
     truth=(target_z['raw'] if arm=='raw' else target_z[f'joint__{audit}_5'] if arm=='v1' else np.load(CACHE/f'trainlabels_{n}_{arm}_{audit}.npy')).astype('int64')
     group=np.load(V1/f'groups{n}.npy')
-    tr=np.sort(np.unique(group[:50000],return_index=True)[1]);te=np.sort(np.unique(group[50000:],return_index=True)[1])
-    if (CACHE/f'eligible_test_{n}.npy').exists():te=np.load(CACHE/f'eligible_test_{n}.npy')
-    else:te=te[~np.isin(group[50000:][te],group[:50000])]
+    tr=np.sort(np.unique(group[:50000],return_index=True)[1])
     images=torch.from_numpy(np.load(V1/f'images{n}.npy',mmap_mode='c')).to(device)
     mean=torch.tensor([.485,.456,.406],device=device).view(1,3,1,1)
     std=torch.tensor([.229,.224,.225],device=device).view(1,3,1,1)
-    def norm(x):return ((x.float()*(1/255)-mean)/std).contiguous(memory_format=torch.channels_last)
     target=torch.from_numpy(truth).to(device)
     model=resnet18()
     model.load_state_dict(torch.load(V1/'weights'/'resnet18-f37072fd.pth',weights_only=True))
@@ -54,22 +81,13 @@ def train(n,arm,audit,seed,device,threads):
             pack=images[tr[b]];flips=rng.random(len(b))<.5
             pack[flips]=pack[flips].flip((-1,))
             opt.zero_grad(set_to_none=True)
-            loss=torch.nn.functional.cross_entropy(model(norm(pack)),target[b])
+            loss=torch.nn.functional.cross_entropy(model(normalize_batch(pack, mean, std)),target[b])
             loss.backward();opt.step();summed+=loss.detach()*len(b)
         elapsed+=time.monotonic()-t0;loss_trace.append(float(summed)/len(tr))
         atomic_save(dict(state=model.state_dict(),opt=opt.state_dict(),rng=rng.bit_generator.state,loss=loss_trace,elapsed=elapsed),ck)
         print(tag,ep+1,round(loss_trace[-1],4),round(elapsed,1),flush=True)
-    model.eval(); arrays={}
-    with torch.inference_mode():
-        for split,im in [('test',images[50000+te])]:
-            logits=torch.cat([model(norm(b)).cpu() for b in im.split(192)])
-            arrays[split]=logits.numpy().astype(np.float32)
-    # External scoring is performed by a separate command only after every policy is fixed.
-    # Keeping the trained tensors permits independent evaluation without retraining a run.
-    atomic_save(model.state_dict(),CACHE/'checkpoints'/(tag+'.final.pt'))
-    np.savez_compressed(OUT/(tag+'.npz'),test=arrays['test'],idx=te)
-    obj=dict(classes=n,policy=arm,audit=audit,optimization_seed=seed,epochs=len(loss_trace),loss=loss_trace,training_seconds=elapsed,device=device)
-    temp=done.with_suffix('.pending');temp.write_text(json.dumps(obj));temp.replace(done);ck.unlink()
+    finish_training(model, images, mean, std, n, arm, audit, seed, device, loss_trace, elapsed)
+
 if __name__=='__main__':
     ap=argparse.ArgumentParser();ap.add_argument('--classes',type=int,required=True);ap.add_argument('--arm',default='raw');ap.add_argument('--audit',type=int,default=0);ap.add_argument('--seed',type=int,default=11);ap.add_argument('--threads',type=int,default=3);ap.add_argument('--device',default='cpu')
     a=ap.parse_args();OUT.mkdir(parents=True,exist_ok=True);train(a.classes,a.arm,a.audit,a.seed,a.device,a.threads)

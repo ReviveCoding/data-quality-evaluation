@@ -11,7 +11,6 @@ import time
 
 import numpy as np
 import torch
-from torchvision.models import resnet18
 
 from partial_models import CACHE, RAW, Supervision, filesha, materialize
 from partial_targets import BASE, DIGEST, OUT, PLAN, atomic_json, atomic_npz
@@ -147,27 +146,27 @@ def run_deep(n,a,arm,opt):
     sup.batch_file=checkpoints/(name+".batch.pt")
     sup.marker=stage("resnet30")/(name+".json")
     sup.checkpoint_spec=f"{DIGEST}/{sup.signature}/{opt}/{n}"
-    _fit_epochs(n,arm,a,opt,"cpu",2,32,None,experiment=sup)
-    record=torch.load(sup.epoch_file,mmap=True,weights_only=False,map_location="cpu")
-    assert len(record["loss"])==PLAN["full_epochs"] and record["experiment"]==sup.checkpoint_spec
-    model=resnet18(num_classes=n)
-    model.load_state_dict(record["state"])
-    model.to(memory_format=torch.channels_last).eval()
+    trained = _fit_epochs(n, a, arm, opt, "cpu", 2, 32, None, experiment=sup)
+    if trained is None:
+        return  # Another worker already committed this condition.
+    model, losses, seconds = trained
+    assert len(losses) == PLAN["full_epochs"]
+    model.eval()
     idx=np.load(CACHE/f"eligible_test_{n}.npy")
-    def predict(images):
+    def predict(images, indices):
         with torch.inference_mode():
-            return np.concatenate([model(transform(torch.from_numpy(chunk),32)).numpy()
-                for chunk in np.array_split(images,math.ceil(len(images)/128))])
+            return np.concatenate([model(transform(torch.from_numpy(images[chunk]),32)).numpy()
+                for chunk in np.array_split(indices,math.ceil(len(indices)/128))])
     images=np.load(RAW/f"images{n}.npy",mmap_mode="r")
-    arrays=dict(test=predict(images[50000+idx]),idx=idx)
+    arrays=dict(test=predict(images, 50000+idx),idx=idx)
     if n==10:
         ix=np.load(CACHE/"cifar101_eligible.npy")
-        arrays.update(ext=predict(np.load(CACHE/"cifar10.1_v6_data.npy",mmap_mode="r")[ix].transpose(0,3,1,2)),extidx=ix)
+        arrays.update(ext=predict(np.load(CACHE/"cifar10.1_v6_data.npy",mmap_mode="r").transpose(0,3,1,2), ix),extidx=ix)
     assert all(np.isfinite(v).all() for v in arrays.values())
     # Keep the latest trained network per dataset and uninterrupted in-progress states.
     downstream.atomic_save(dict(state=model.state_dict(),tag=name,experiment=sup.checkpoint_spec),
                            checkpoints/f"latest_{n}.final.pt")
-    complete("resnet30",meta,arrays,record["loss"],record["elapsed"])
+    complete("resnet30",meta,arrays,losses,seconds)
     sup.epoch_file.unlink(missing_ok=True)
     sup.batch_file.unlink(missing_ok=True)
 
