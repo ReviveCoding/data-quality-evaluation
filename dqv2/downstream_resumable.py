@@ -112,6 +112,8 @@ def _fit_epochs(classes, arm, audit, seed, device, threads, save_every, on_save,
         print(tag, ep+1, round(losses[-1],4), round(elapsed,1), flush=True)
         if on_save is not None:
             on_save('epoch', ep+1)
+    opt.zero_grad(set_to_none=True)
+    del opt
     if experiment is not None:
         return model, losses, elapsed
     frozen.finish_training(model, images, mean, std, classes, arm, audit, seed, device, losses, elapsed)

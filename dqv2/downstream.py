@@ -74,6 +74,7 @@ def train(n,arm,audit,seed,device,threads):
         q=torch.load(ck,weights_only=False,map_location=device)
         model.load_state_dict(q['state']); opt.load_state_dict(q['opt']);rng.bit_generator.state=q['rng']
         loss_trace=q['loss'];elapsed=q['elapsed']
+        del q
     for ep in range(len(loss_trace),30):
         t0=time.monotonic();model.train(); summed=torch.zeros((),device=device)
         for g,lr in zip(opt.param_groups,(.006,.04)):g['lr']=lr*(1+math.cos(math.pi*ep/29))/2
@@ -86,6 +87,8 @@ def train(n,arm,audit,seed,device,threads):
         elapsed+=time.monotonic()-t0;loss_trace.append(float(summed)/len(tr))
         atomic_save(dict(state=model.state_dict(),opt=opt.state_dict(),rng=rng.bit_generator.state,loss=loss_trace,elapsed=elapsed),ck)
         print(tag,ep+1,round(loss_trace[-1],4),round(elapsed,1),flush=True)
+    opt.zero_grad(set_to_none=True)
+    del opt
     finish_training(model, images, mean, std, n, arm, audit, seed, device, loss_trace, elapsed)
 
 if __name__=='__main__':
