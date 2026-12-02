@@ -12,6 +12,7 @@ import pandas as pd
 from scipy.optimize import minimize_scalar
 from scipy.special import logsumexp, softmax
 
+from contrast_index import index_outputs
 from exchange_calibration import group_split
 from exchange_common import paired_interval
 from partial_fit import expected_prediction, grid, stage
@@ -162,14 +163,15 @@ def crossed(delta,keys,groups,seed):
         pairs=len(keys),audits=A,opts=O)
 
 
-def contrasts(outputs):
+def contrasts(outputs, *, index=None):
+    index = index_outputs(outputs) if index is None else index
     rows=[]
     for kind in ("frozen","resnet30"):
         for n in PLAN["datasets"]:
             for split in ([f"CIFAR-{n}","CIFAR-10.1"] if n==10 else [f"CIFAR-{n}"]):
                 def compare(left,right):
-                    L={(a,o):v for (k,c,s,arm,a,o),v in outputs.items() if (k,c,s,arm)==(kind,n,split,left)}
-                    R={(a,o):v for (k,c,s,arm,a,o),v in outputs.items() if (k,c,s,arm)==(kind,n,split,right)}
+                    L=index.get((kind,n,split,left), {})
+                    R=index.get((kind,n,split,right), {})
                     keys=sorted(set(L)&set(R))
                     if not keys: return
                     delta={}
@@ -191,15 +193,15 @@ def contrasts(outputs):
     return rows
 
 
-def likelihood_contrasts(outputs,pairs):
+def likelihood_contrasts(outputs,pairs, *, index=None):
+    index = index_outputs(outputs) if index is None else index
     rows=[]
     for contrast in pairs:
         if contrast["left"]!="adaptive" or contrast["right"] not in ("drop","hard"):
             continue
         prefix=contrast["kind"],contrast["classes"],contrast["split"]
-        def matches(arm):
-            return {(a,o):v for (k,n,s,m,a,o),v in outputs.items() if (k,n,s,m)==(*prefix,arm)}
-        left,right=matches("adaptive"),matches(contrast["right"])
+        left=index[(*prefix, "adaptive")]
+        right=index[(*prefix, contrast["right"])]
         keys=sorted(left.keys()&right.keys())
         axes=sorted({i for i,_ in keys}),sorted({i for _,i in keys})
         A,O=map(len,axes)
@@ -252,8 +254,9 @@ def run(force=False):
             base,items=cache[ident]
             for record in base: rows.append(dict(record,audit=meta["audit"],arm=meta["arm"],opt=meta["opt"],shared=meta["shared_from"]))
             for label,vals in items.items(): outputs[(kind,meta["classes"],label,meta["arm"],meta["audit"],meta["opt"])]=vals
-    pairs=contrasts(outputs)
-    likelihood=likelihood_contrasts(outputs,pairs)
+    index=index_outputs(outputs)
+    pairs=contrasts(outputs, index=index)
+    likelihood=likelihood_contrasts(outputs,pairs, index=index)
     csv("classification_scores.csv",rows)
     csv("classification_paired.csv",pairs)
     csv("likelihood_paired.csv",likelihood)
