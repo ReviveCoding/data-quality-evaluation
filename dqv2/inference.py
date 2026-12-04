@@ -55,10 +55,11 @@ def inference():
                 den=t1.nonqueried.to_numpy();num=t1.delta.to_numpy();hnum=t1.delta_harm.to_numpy();strat=t1.stratum.to_numpy()
                 def effect(trg,x):return 1000*((x[trg].sum()/max(1,den[trg].sum()))-(x[~trg].sum()/max(1,den[~trg].sum())))
                 point=effect(treated,num); null=[]
+                strata_indices = [np.flatnonzero(strat == level) for level in np.unique(strat)]
                 for b in range(1000):
                     perm=treated.copy()
-                    for st in np.unique(strat):
-                        ix=np.flatnonzero(strat==st);perm[ix]=rng.permutation(perm[ix])
+                    for ix in strata_indices:
+                        perm[ix] = rng.permutation(perm[ix])
                     null.append(effect(perm,num))
                 gstats.append(dict(classes=n,seed=seed,arm=arm,delta_net=point,delta_harm=effect(treated,hnum),groups=len(t1),p_randomization=(1+np.sum(np.abs(null)>=abs(point)))/(len(null)+1)))
     for name,rows in [('paired_cifar',paired),('paired_slices',slices),('factorial_effects',fstats),('group_randomization',gstats)]:pd.DataFrame(rows).to_csv(OUT/(name+'.csv'),index=False)
