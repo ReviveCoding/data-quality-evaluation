@@ -18,6 +18,7 @@ Net corrections subtract damage to initially correct labels. Learned expected-ga
 From the repository root, run the following with Python 3.9 or later. The replay requires only the standard library and works offline.
 
 ```sh
+python -m unittest discover -s tests -p test_contrast_index.py
 python replay/verify.py
 ```
 
@@ -27,8 +28,8 @@ The two replay CSVs contain one reference label and two top-1 predictions per im
 
 The v23 archive was captured on November 22, 2026 at 10:23 p.m. US Eastern. It contains eight of 100 original fits and two of 42 follow-up fits. ImageNet ReaL evaluation was pending. Training after that cutoff is tracked separately. The English interim report is attached to the GitHub prerelease.
 
-The repository contains the experiment source under `audit/` and `dqv2/`, selected original tables under `dqv2/results/`, and study designs under `deliverables/`. The full training procedure uses additional archived predictions, inputs and caches. The original archive and instructions are linked below.
+The repository contains the experiment source under `audit/` and `dqv2/`, selected original tables under `dqv2/results/`, and study designs under `deliverables/`. The full training procedure uses additional archived predictions, inputs and caches. The full v23 archive is held separately. Use the digest below to check a supplied copy. The two commands above work without it.
 
-- [Full v23 experiment archive, owner access](https://chatgpt.com/library?file_id=libfile_fde3_f-deb7de1c0b9081918df8bb5a3d58219c_ff6a3d996f2c8191b0fad313f27925d8&account_id=personal). Archive SHA-256: `1fdbddbb4b6e277b01194fc8391170dbf5db08431da97463c0c6ae67c5274762`
+- Full v23 archive SHA-256 `1fdbddbb4b6e277b01194fc8391170dbf5db08431da97463c0c6ae67c5274762`
 - [Original reproduction procedure](dqv2/REPRODUCE.md)
 - [Frozen experiment status](dqv2/results/execution_status.json)
