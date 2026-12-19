@@ -21,8 +21,20 @@ def external_ids():
 def metrics(logits,y):
     pos=np.arange(len(y));pred=logits.argmax(1);ok=pred==y
     from scipy.special import logsumexp
-    recall=[float(ok[y==k].mean()) if (y==k).any() else None for k in range(logits.shape[1])]
+    classes = logits.shape[1]
+    valid = (y >= 0) & (y < classes)
+    counts = np.bincount(y[valid].astype(np.intp, copy=False), minlength=classes)
+    hits = np.bincount(y[ok].astype(np.intp, copy=False), minlength=classes)
+    recall = [float(hit / count) if count else None for hit, count in zip(hits, counts)]
     return dict(N=len(y),accuracy=ok.mean(),nll=float((logsumexp(logits,axis=1)-logits[pos,y]).mean()),macro_recall=np.mean([v for v in recall if v is not None])),recall
+def external_logits(net, images, indices):
+    batches = np.array_split(indices, math.ceil(len(indices)/128))
+    with torch.inference_mode():
+        return np.concatenate([
+            net(transform(torch.from_numpy(images[ids]), 32)).numpy()
+            for ids in batches
+        ])
+
 def all_scores():
     assert (OUT/'external_lock.json').exists(),'Freeze the design and acquisition configuration before independent scoring'
     complete=sorted(TR.glob('*.json'))
@@ -35,9 +47,9 @@ def all_scores():
         if n==10:
             ext=TR/(p.stem+'.cifar101.npz')
             if not ext.exists():
-                ix=external_ids();imgs=np.load(CACHE/'cifar10.1_v6_data.npy')[ix].transpose(0,3,1,2)
+                ix=external_ids();imgs=np.load(CACHE/'cifar10.1_v6_data.npy',mmap_mode='r').transpose(0,3,1,2)
                 net=resnet18(num_classes=10);net.load_state_dict(torch.load(CACHE/'checkpoints'/(p.stem+'.final.pt'),weights_only=True));net.eval().to(memory_format=torch.channels_last)
-                with torch.inference_mode():logits=np.concatenate([net(transform(torch.from_numpy(b),32)).numpy() for b in np.array_split(imgs,math.ceil(len(imgs)/128))])
+                logits = external_logits(net, imgs, ix)
                 np.savez_compressed(ext,logits=logits,idx=ix)
             z=np.load(ext);tables.append(('CIFAR-10.1',z['logits'],np.load(CACHE/'cifar10.1_v6_labels.npy')[z['idx']]))
         for split,logits,y in tables:

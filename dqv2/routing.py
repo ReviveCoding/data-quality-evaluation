@@ -49,7 +49,19 @@ def action_values(p,damage):
 def states(pack,y,c):
     ids=np.arange(len(y));o=pack[ids,y];v=pack[ids,c]
     return np.where(o,np.where(v,3,0),np.where(v,1,2))
-def select(pool,score,k):return pool[np.argsort(-score[pool],kind='stable')[:k]]
+def select(pool, score, k):
+    if k == 0:
+        return pool[:0]
+    keys = -score[pool]
+    if 0 < k < len(pool) // 2:
+        cutoff = np.partition(keys, k - 1)[k - 1]
+        if np.isfinite(cutoff):
+            # Take boundary ties in original pool order, then rank only the winners.
+            better = np.flatnonzero(keys < cutoff)
+            ties = np.flatnonzero(keys == cutoff)[:k - len(better)]
+            winners = np.concatenate((better, ties))
+            return pool[winners[np.argsort(keys[winners], kind="stable")]]
+    return pool[np.argsort(keys, kind="stable")[:k]]
 def prepare(d,gold,seed,hr=.05,mr=.10,damage=1.,multi=False,head='joint',compute_gain=True):
     n=len(d['y']); allid=np.arange(n);H=round(hr*n);M=round(mr*n)
     A=min(250,round(.005*n),H);A=min(A,M) if M else A
@@ -58,7 +70,7 @@ def prepare(d,gold,seed,hr=.05,mr=.10,damage=1.,multi=False,head='joint',compute
     st=states(pack,d['y'][a_fit],d['c'][a_fit]);x=d['x']
     pre=posterior(x[a_fit],x,st,multi,head)
     u0,r0=action_values(pre,damage)
-    cutoff=np.sort(r0[pool])[-max(1,H-len(a))] if H>len(a) else float('inf')
+    cutoff=np.partition(r0[pool], -(H-len(a)))[-(H-len(a))] if H>len(a) else float('inf')
     remaining=max(0,M-len(a));nexplore=round(.10*remaining)
     exploration=np.random.default_rng(20261120+seed).choice(pool,nexplore,replace=False) if nexplore else np.array([],int)
     ret=dict(a=a,af=a_fit,st=st,pool=pool,explore=exploration,H=H,M=M,u=u0,r=r0,p=pre,multi=multi,head=head,damage=damage,seed=seed,cutoff=cutoff)
